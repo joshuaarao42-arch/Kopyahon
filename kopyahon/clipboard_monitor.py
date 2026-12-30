@@ -55,6 +55,7 @@ class ClipboardMonitor:
         self._active = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._last_seen: Optional[str] = None
+        self._needs_baseline = False
         self._failures = 0
         self._error_reported = False
 
@@ -98,6 +99,7 @@ class ClipboardMonitor:
         with self._lock:
             self._write(text)
             self._last_seen = text
+            self._needs_baseline = False
 
     # ------------------------------------------------------------ internals
     def _sync_baseline(self) -> None:
@@ -105,14 +107,21 @@ class ClipboardMonitor:
             try:
                 value = self._read()
                 self._last_seen = value if isinstance(value, str) else None
+                self._needs_baseline = False
             except Exception as exc:  # clipboard unavailable right now
                 log.debug("Could not read baseline clipboard: %s", exc)
                 self._last_seen = None
+                # The next successful read may be text copied while paused.
+                self._needs_baseline = True
 
     def check_now(self) -> Optional[str]:
         """Poll once. Returns the text that was reported, if any (handy for tests)."""
         with self._lock:
             text = self._read()
+            if self._needs_baseline:
+                self._last_seen = text if isinstance(text, str) else None
+                self._needs_baseline = False
+                return None
             if not isinstance(text, str) or text == self._last_seen:
                 return None
             self._last_seen = text
