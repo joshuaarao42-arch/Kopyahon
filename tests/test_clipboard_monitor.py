@@ -81,6 +81,18 @@ class MonitorLogicTests(unittest.TestCase):
         self.assertIsNone(mon.check_now())
         self.assertEqual(self.got, [])
 
+    def test_text_copied_while_paused_is_not_recorded_if_resume_read_fails(self):
+        mon = self.make()
+        mon.pause()
+        self.clip.set("copied while paused")
+        self.clip.fail = True
+        mon.resume()
+        self.clip.fail = False
+        self.assertIsNone(mon.check_now())
+        self.assertEqual(self.got, [])
+        self.clip.set("after resume")
+        self.assertEqual(mon.check_now(), "after resume")
+
     def test_callback_exception_does_not_break_monitor(self):
         clip = FakeClipboard("x")
 
